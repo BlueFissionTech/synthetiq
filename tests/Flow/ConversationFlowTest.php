@@ -36,6 +36,36 @@ final class ConversationFlowTest extends TestCase
         $this->assertSame(['flow.recovery.intent' => 1.0], $scores->toArray());
     }
 
+    public function testNoMatchingScoresWithoutFallbackAreBlocked(): void
+    {
+        $flow = ConversationFlow::fromArray([
+            'start' => 'restricted',
+            'states' => [
+                'restricted' => ['allowed_intents' => ['shipping.intent']],
+            ],
+        ]);
+
+        $this->assertSame([], $flow->constrainScores(Arr::make(['general.intent' => 1.0]))->toArray());
+        $this->assertSame([], $flow->constrainScores(Arr::make([]))->toArray());
+        $this->assertSame([], $flow->constrainScores(null)->toArray());
+
+        $flow->abandon();
+        $scores = Arr::make(['general.intent' => 1.0]);
+        $this->assertSame($scores, $flow->constrainScores($scores));
+    }
+
+    public function testUnrestrictedStatePreservesClassifierScores(): void
+    {
+        $flow = ConversationFlow::fromArray([
+            'start' => 'intro',
+            'states' => ['intro' => []],
+        ]);
+
+        $scores = Arr::make(['general.intent' => 1.0]);
+        $this->assertSame($scores, $flow->constrainScores($scores));
+        $this->assertNull($flow->constrainScores(null));
+    }
+
     public function testAdvancesResetsCompletesAndAbandonsFlow(): void
     {
         $flow = ConversationFlow::fromArray(require dirname(__DIR__, 2) . '/sample_configs/conversation_flow.php');

@@ -22,8 +22,14 @@ Each state can define:
 - `complete`: whether reaching the state completes the flow.
 
 During a turn, SynthetIQ lets the active flow constrain route scores before the
-intent is selected. After the response is chosen, the flow advances by selected
-intent and writes diagnostics to the response envelope under `flow`.
+intent is selected. If a state specifies allowed intents but none match and
+there is no `fallback_intent`, `constrainScores()` returns an empty score set.
+SynthetIQ selects `unknown.intent` rather than retrying keyword matching or
+reusing an intent from the previous turn. The normal unknown-intent response or
+host fallback then handles the turn. Unrestricted or inactive flows continue
+to preserve the original scores. After the response is chosen, the flow
+advances by selected intent and writes diagnostics to the response envelope
+under `flow`.
 
 Flows can be reset, completed, or abandoned with:
 

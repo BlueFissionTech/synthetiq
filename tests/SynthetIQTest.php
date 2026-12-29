@@ -537,6 +537,39 @@ class SynthetIQTest extends TestCase
         $this->assertTrue((bool)$envelope['flow']['last_transition']['fallback']);
     }
 
+    public function testConversationFlowDoesNotUseDisallowedIntentWithoutFallback(): void
+    {
+        $analyzer = new FakeAnalyzer([
+            'general' => ['general.intent' => 1.0],
+            '???' => [],
+            'ship' => ['shipping.intent' => 1.0],
+        ]);
+        $ai = new SynthetIQ(new FakeInterpreter(), $analyzer);
+
+        $ai->addRoute('general', 'general.intent', ['general.reply']);
+        $ai->addRoute('General selected.', 'general.reply', []);
+        $ai->addRoute('ship', 'shipping.intent', ['shipping.reply']);
+        $ai->addRoute('Shipping selected.', 'shipping.reply', []);
+        $ai->addRoute('Please clarify.', 'unknown.intent', []);
+
+        // A previous turn must not become an alternate route around the flow.
+        $this->assertSame('General selected.', $ai->processInput('general'));
+        $ai->setConversationFlow(ConversationFlow::fromArray([
+            'start' => 'restricted',
+            'states' => [
+                'restricted' => ['allowed_intents' => ['shipping.intent']],
+            ],
+        ]));
+
+        $this->assertSame('unknown.intent', $ai->classifyInput('general')->getLabel());
+        $this->assertSame('unknown.intent', $ai->classifyInput('???')->getLabel());
+        $envelope = $ai->processInputEnvelope('general');
+        $this->assertSame('unknown.intent', $envelope['intent']['label']);
+        $this->assertSame('Please clarify.', $envelope['response']);
+        $this->assertSame('restricted', $envelope['flow']['current_state']);
+        $this->assertSame('Shipping selected.', $ai->processInput('ship'));
+    }
+
     public function testConversationStateInfluencesContextAndResponseEnvelope(): void
     {
         $analyzer = new FakeAnalyzer([

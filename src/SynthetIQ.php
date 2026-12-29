@@ -285,7 +285,7 @@ class SynthetIQ
         }
         $scores = $this->applyConversationFlow($scores);
 
-        $intent = $this->_intentClassifier->classifyFromScores($input, $this->_context, $scores);
+        $intent = $this->classifyFlowAwareIntent($input, $scores);
         $confidence = $this->computeConfidence($scores);
 
         $turnScores = $scores ? $scores->toArray() : [];
@@ -444,7 +444,7 @@ class SynthetIQ
         }
         $scores = $this->applyConversationFlow($scores);
 
-        $intent = $this->_intentClassifier->classifyFromScores($input, $this->_context, $scores);
+        $intent = $this->classifyFlowAwareIntent($input, $scores);
         if (!$intent) {
             $intent = $this->_context->get('last_intent') ?? new Intent('unknown.intent', 'Unknown');
         }
@@ -712,6 +712,27 @@ class SynthetIQ
         $this->recordConversationFlowDiagnostics();
 
         return $constrained;
+    }
+
+    protected function classifyFlowAwareIntent(string $input, ?Arr $scores): ?Intent
+    {
+        $restricted = $this->_conversationFlow instanceof ConversationFlow
+            && $this->_conversationFlow->isActive()
+            && Val::isNotEmpty($this->_conversationFlow->allowedIntents());
+
+        // An empty restricted score set must not trigger the classifier's keyword fallback.
+        if ($restricted && (!$scores instanceof Arr || Val::isEmpty($scores->toArray()))) {
+            return new Intent('unknown.intent', 'Unknown');
+        }
+
+        $intent = $this->_intentClassifier->classifyFromScores($input, $this->_context, $scores);
+
+        // The prior turn's intent may also be outside the current flow state.
+        if ($restricted && !$intent) {
+            return new Intent('unknown.intent', 'Unknown');
+        }
+
+        return $intent;
     }
 
     protected function advanceConversationFlow(?Intent $intent): void

@@ -140,6 +140,9 @@ class ConversationFlow
         return Val::isEmpty($intent) ? null : $intent;
     }
 
+    /**
+     * An empty result in a restricted active state means no intent is eligible.
+     */
     public function constrainScores(?Arr $scores): ?Arr
     {
         if (!$this->isActive()) {
@@ -147,12 +150,12 @@ class ConversationFlow
         }
 
         $allowed = $this->allowedIntents();
-        if (Val::isEmpty($allowed) || !$scores instanceof Arr) {
+        if (Val::isEmpty($allowed)) {
             return $scores;
         }
 
         $filtered = [];
-        $scoreData = $scores->toArray();
+        $scoreData = $scores instanceof Arr ? $scores->toArray() : [];
         foreach ($allowed as $intent) {
             if (Arr::hasKey($scoreData, $intent)) {
                 $filtered[$intent] = $scoreData[$intent];
@@ -170,7 +173,7 @@ class ConversationFlow
             return Arr::make([$fallbackIntent => 1.0]);
         }
 
-        return $scores;
+        return Arr::make([]);
     }
 
     public function advance(?string $intentLabel): self
